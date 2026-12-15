@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: mount-test}
+spec:
+  nodeSelector: {kubernetes.io/os: linux}
+  tolerations: [{operator: Exists}]
+  containers:
+  - name: app
+    image: public.ecr.aws/docker/library/alpine:3.22
+    command: ["sh", "-c", "sleep infinity"]
+    volumeMounts:
+    - {name: efs, mountPath: /mnt/efs}
+    - {name: s3files, mountPath: /mnt/s3files}
+  volumes:
+  - name: efs
+    persistentVolumeClaim: {claimName: efs-claim}
+  - name: s3files
+    persistentVolumeClaim: {claimName: s3files-claim}

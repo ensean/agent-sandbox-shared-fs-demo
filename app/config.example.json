@@ -1,0 +1,12 @@
+{
+  "region": "ap-northeast-1",
+  "ci_id": "<code-interpreter-id>",
+  "efs_ap_arn": "arn:aws:elasticfilesystem:<region>:<account_id>:access-point/<fsap-id>",
+  "efs_fs_arn": "arn:aws:elasticfilesystem:<region>:<account_id>:file-system/<fs-id>",
+  "s3f_ap_arn": "arn:aws:s3files:<region>:<account_id>:file-system/<fs-id>/access-point/<fsap-id>",
+  "s3f_fs_arn": "arn:aws:s3files:<region>:<account_id>:file-system/<fs-id>",
+  "s3f_bucket": "<s3-files-bucket>",
+  "s3f_prefix": "demo/",
+  "password_param": "/efs-pty-demo/password",
+  "model_id": "<Bedrock 推理配置 ID>"
+}

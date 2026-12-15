@@ -1,0 +1,16 @@
+# 部署产生的账号/资源信息，不入库
+infra/state.env*
+infra/userdata.sh
+infra/*.json
+app/config.json
+
+# 构建产物与缓存
+experiments/agentcore-runtime-pty/build/
+__pycache__/
+*.pyc
+.venv/
+samples/*.csv
+
+# Go 版编译产物（web/ 由 build.sh 从 app/ 复制）
+app-go/bin/
+app-go/web/

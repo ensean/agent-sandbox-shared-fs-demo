@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>共享文件系统 × Code Interpreter 演示</title>
+<style>
+  :root { --brand:#0061FF; --ink:#00142D; --ink-2:rgba(0,20,45,.6); --line:#E3EAF5; --bg:#F3F8FF; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px "PingFang SC","Helvetica Neue",Arial,"Microsoft YaHei",sans-serif; }
+  body { display:flex; flex-direction:column; }
+  nav { display:flex; align-items:center; gap:28px; height:56px; padding:0 24px; background:#fff; border-bottom:1px solid var(--line); box-shadow:0 1px 8px rgba(0,20,45,.04); position:relative; z-index:2; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; letter-spacing:.3px; }
+  .logo { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,#0061FF,#5B9BFF); display:grid; place-items:center; color:#fff; font-size:15px; }
+  .brand small { font-weight:400; color:var(--ink-2); font-size:12px; }
+  .tabs { display:flex; height:100%; gap:4px; }
+  .tabs button { position:relative; height:100%; background:none; border:0; padding:0 16px; cursor:pointer; color:var(--ink-2); font:500 14px inherit; }
+  .tabs button:hover { color:var(--brand); }
+  .tabs button[aria-selected=true] { color:var(--brand); font-weight:600; }
+  .tabs button[aria-selected=true]::after { content:""; position:absolute; left:16px; right:16px; bottom:0; height:3px; border-radius:3px 3px 0 0; background:var(--brand); }
+  .right { margin-left:auto; display:flex; align-items:center; gap:10px; color:var(--ink-2); font-size:12px; }
+  .pill { border:1px solid #BCD3FF; color:var(--brand); border-radius:30px; padding:4px 12px; background:#F5F9FF; }
+  .frames { flex:1; position:relative; }
+  iframe { position:absolute; inset:0; width:100%; height:100%; border:0; display:none; }
+  iframe.on { display:block; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand"><span class="logo">◆</span>Agent Sandbox Demo <small>EFS / S3 Files × AgentCore Code Interpreter</small></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="agent">Agent 报表演示</button>
+    <button role="tab" data-tab="fs">文件系统操作</button>
+  </div>
+  <div class="right"><span class="pill">ap-northeast-1 · 东京</span></div>
+</nav>
+<div class="frames">
+  <!-- 两个页面都保持加载，切换 tab 不会断开终端或丢掉 Agent 执行进度 -->
+  <iframe id="f-agent" title="Agent 报表演示" src="/agent"></iframe>
+  <iframe id="f-fs" title="文件系统操作" data-src="/fs"></iframe>
+</div>
+<script>
+const tabs = document.querySelectorAll('.tabs button');
+function show(name) {
+  if (!['agent', 'fs'].includes(name)) name = 'agent';
+  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  document.querySelectorAll('iframe').forEach(f => f.classList.toggle('on', f.id === 'f-' + name));
+  const f = document.getElementById('f-' + name);
+  if (!f.src && f.dataset.src) f.src = f.dataset.src;
+  history.replaceState(null, '', name === 'agent' ? location.pathname : '#' + name);
+}
+tabs.forEach(b => b.onclick = () => show(b.dataset.tab));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

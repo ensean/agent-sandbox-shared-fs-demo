@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>EFS / S3 Files 同时挂载：Agent 运行时 × Code Interpreter 沙箱</title>
+<style>
+  :root { --brand:#0061FF; --bg:#F3F8FF; --card:#fff; --ink:#00142D; --ink-2:rgba(0,20,45,.72); --ink-3:rgba(0,20,45,.48); --line:#E3EAF5;
+          --term:#0B1A2E; --term-fg:#D6E4FF; --ec2:#0061FF; --sbx:#00B386; --s3:#FF8A00; --shadow:0 2px 6px rgba(0,20,45,.04),0 8px 24px rgba(0,61,153,.06); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.55 "PingFang SC","Helvetica Neue",Arial,"Microsoft YaHei",sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { padding:16px 24px 4px; }
+  header h1 { font-size:20px; font-weight:600; margin:0 0 6px; }
+  header .tag { color:var(--ink-2); font-size:13px; }
+  code { color:var(--brand); background:#E8F0FF; padding:1px 6px; border-radius:6px; font-size:12px; }
+  main { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:12px 24px 20px; min-height:0; }
+  section { display:flex; flex-direction:column; min-height:0; }
+  .left { background:var(--card); border-radius:14px; box-shadow:var(--shadow); overflow:hidden; }
+  .right { display:grid; grid-template-rows:1fr 240px; gap:16px; min-height:0; }
+  .pane { display:flex; flex-direction:column; min-height:0; background:var(--card); border-radius:14px; box-shadow:var(--shadow); overflow:hidden; }
+  .bar { padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .bar b { font-size:15px; font-weight:600; display:inline-flex; align-items:center; gap:8px; color:var(--ink); }
+  .bar b::before { content:""; width:10px; height:10px; border-radius:50%; background:currentColor; }
+  .bar b.ec2::before { background:var(--ec2); } .bar b.sbx::before { background:var(--sbx); } .bar b.s3::before { background:var(--s3); }
+  .bar small { color:var(--ink-3); font-size:12px; }
+  iframe { flex:1; border:0; width:100%; background:#000; }
+  #log { flex:1; overflow:auto; margin:0; padding:10px 14px; background:var(--term); color:var(--term-fg); font:13px/1.5 Menlo,Consolas,monospace; white-space:pre-wrap; }
+  #log .cmd { color:#5EEAD4; } #log .err { color:#FCA5A5; } #log .meta { color:#7C93B8; }
+  form { display:flex; background:var(--term); border-top:1px solid #1B2D47; }
+  form span { padding:9px 0 9px 14px; color:#5EEAD4; font-family:Menlo,Consolas,monospace; white-space:nowrap; font-size:13px; }
+  input { flex:1; background:transparent; color:var(--term-fg); border:0; padding:9px; font:13px Menlo,Consolas,monospace; outline:none; }
+  button, select { background:var(--card); color:var(--brand); border:1px solid #BCD3FF; border-radius:30px; padding:3px 12px; cursor:pointer; font:12px inherit; }
+  button:hover, select:hover { background:#E8F0FF; }
+  #newsess { background:linear-gradient(90deg,#0061FF,#3D8BFF); color:#fff; border:0; }
+  table { width:100%; border-collapse:collapse; font:12px Menlo,Consolas,monospace; }
+  td, th { padding:5px 16px; border-bottom:1px solid var(--line); text-align:left; color:var(--ink-2); } th { color:var(--ink-3); font-weight:normal; background:#F9FBFF; position:sticky; top:0; }
+  #s3wrap { flex:1; overflow:auto; background:var(--card); }
+  .new { animation: flash 2.5s; } @keyframes flash { from { background:#FFE8C7; } to { background:transparent; } }
+  @media (prefers-reduced-motion: reduce) { .new { animation:none; background:#FFF3E0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>同一份文件，Agent 运行时（EC2）和 Code Interpreter 沙箱同时挂载</h1>
+  <div class="tag">两边都挂 <code>/mnt/efs</code>（Amazon EFS，Access Point /demo）和 <code>/mnt/s3files</code>（Amazon S3 Files，Access Point /demo → bucket 前缀 demo/），都以 uid 1000 访问</div>
+</header>
+<main>
+  <section class="left">
+    <div class="bar"><b class="ec2">Agent 运行时（EC2）</b><small>真 pty：vi / top / tail -f 都可用 · <code>cd /mnt/efs</code> 或 <code>cd /mnt/s3files</code></small></div>
+    <iframe src="/ttyd/" title="agent-ec2 terminal"></iframe>
+  </section>
+  <section class="right">
+    <div class="pane">
+      <div class="bar"><b class="sbx">Code Interpreter 沙箱</b>
+        <select id="cwd"><option>/mnt/efs</option><option>/mnt/s3files</option></select>
+        <button data-c="echo host=$(cat /proc/sys/kernel/hostname); id; mount | grep /mnt/">主机/挂载</button>
+        <button data-c="ls -la">ls -la</button>
+        <button data-c="for f in *.txt; do echo &quot;== $f&quot;; cat &quot;$f&quot;; done">cat *.txt</button>
+        <button data-c="echo &quot;hello from sandbox $(date +%T)&quot; >> from-sandbox.txt && cat from-sandbox.txt">追加 from-sandbox.txt</button>
+        <button id="newsess">新开沙箱会话</button>
+        <small id="sid">会话：未启动</small>
+      </div>
+      <pre id="log"><span class="meta"># 每行命令通过 InvokeCodeInterpreter(executeCommand) 在沙箱里执行。下拉框切换工作目录。
+# 试试：左边 vi /mnt/efs/hello.txt 保存，然后点「cat *.txt」
+</span></pre>
+      <form id="f"><span id="prompt">sandbox:/mnt/efs$</span><input id="in" autocomplete="off" placeholder="输入命令后回车，例如 cat hello.txt"></form>
+    </div>
+    <div class="pane" style="border-bottom:0">
+      <div class="bar"><b class="s3">S3 API 视角</b><small id="s3hdr">list-objects-v2 · 每 3 秒刷新 · S3 Files 文件停止写入约 60 秒后才导出到 S3；EFS 没有这一层</small></div>
+      <div id="s3wrap"><table><thead><tr><th>key</th><th>size</th><th>LastModified (UTC)</th></tr></thead><tbody id="s3"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<script>
+const log = document.getElementById('log'), inp = document.getElementById('in'), sid = document.getElementById('sid'), cwd = document.getElementById('cwd');
+const add = (cls, t) => { const s = document.createElement('span'); s.className = cls; s.textContent = t; log.appendChild(s); log.scrollTop = log.scrollHeight; };
+cwd.onchange = () => document.getElementById('prompt').textContent = `sandbox:${cwd.value}$`;
+async function run(cmd) {
+  add('cmd', `\nsandbox:${cwd.value}$ ${cmd}\n`);
+  const resp = await fetch('/api/exec', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({cmd, cwd: cwd.value})});
+  if (resp.status === 401) return top.location.href = '/login';
+  const r = await resp.json();
+  if (r.stdout) add('', r.stdout.endsWith('\n') ? r.stdout : r.stdout + '\n');
+  if (r.stderr) add('err', r.stderr);
+  add('meta', `# exit=${r.exitCode ?? '?'} · ${r.ms} ms\n`);
+  sid.textContent = '会话：' + (r.sessionId || '').slice(0, 12) + '…';
+}
+document.getElementById('f').onsubmit = e => { e.preventDefault(); const c = inp.value.trim(); if (c) { inp.value = ''; run(c); } };
+document.querySelectorAll('button[data-c]').forEach(b => b.onclick = () => run(b.dataset.c));
+document.getElementById('newsess').onclick = async () => {
+  add('meta', '\n# 停掉当前沙箱会话，启动一个全新会话（新 microVM），重新挂载两个文件系统…\n');
+  const r = await fetch('/api/new-session', {method:'POST'}).then(r => r.json());
+  add('meta', `# 新会话 ${r.sessionId} 启动耗时 ${r.startMs} ms\n`);
+  sid.textContent = '会话：' + r.sessionId.slice(0, 12) + '…';
+};
+let seen = null;
+async function poll() {
+  try {
+    const r = await fetch('/api/bucket').then(r => r.json());
+    const tb = document.getElementById('s3'); tb.innerHTML = '';
+    const keys = new Set();
+    for (const o of r.objects) {
+      const id = o.key + '@' + o.lastModified; keys.add(id);
+      const tr = document.createElement('tr'); if (seen && !seen.has(id)) tr.className = 'new';
+      tr.innerHTML = `<td></td><td>${o.size}</td><td>${o.lastModified}</td>`; tr.firstChild.textContent = 's3://…/' + o.key;
+      tb.appendChild(tr);
+    }
+    if (!r.objects.length) tb.innerHTML = '<tr><td colspan=3 style="color:#8a97a6">（demo/ 前缀下还没有对象）</td></tr>';
+    seen = keys;
+    document.getElementById('s3hdr').textContent = `s3://${r.bucket}/${r.prefix} · 刷新于 ${r.now} UTC · S3 Files 文件停止写入约 60 秒后才导出到 S3；EFS 没有这一层`;
+  } catch (e) {}
+  setTimeout(poll, 3000);
+}
+poll();
+</script>
+</body>
+</html>

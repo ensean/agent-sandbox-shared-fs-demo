@@ -1,0 +1,21 @@
+# 手工给 efs-csi-node DaemonSet 注入 IRSA（等效 amazon-eks-pod-identity-webhook 的效果）
+# kubectl -n kube-system patch ds efs-csi-node --patch-file irsa-node-patch.yaml
+# 占位符：${IRSA_NODE_ROLE_ARN} ${AWS_REGION}
+spec:
+  template:
+    spec:
+      containers:
+      - name: efs-plugin
+        env:
+        - {name: AWS_ROLE_ARN, value: "${IRSA_NODE_ROLE_ARN}"}
+        - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /var/run/secrets/eks.amazonaws.com/serviceaccount/token}
+        - {name: AWS_REGION, value: "${AWS_REGION}"}
+        - {name: AWS_DEFAULT_REGION, value: "${AWS_REGION}"}
+        - {name: AWS_STS_REGIONAL_ENDPOINTS, value: regional}
+        volumeMounts:
+        - {name: aws-iam-token, mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount, readOnly: true}
+      volumes:
+      - name: aws-iam-token
+        projected:
+          sources:
+          - serviceAccountToken: {audience: sts.amazonaws.com, expirationSeconds: 86400, path: token}

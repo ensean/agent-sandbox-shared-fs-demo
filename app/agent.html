@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Agent 报表演示</title>
+<style>
+  :root {
+    --brand:#0061FF; --brand-2:#356DFF; --brand-soft:#E8F0FF; --bg:#F3F8FF; --card:#FFFFFF;
+    --ink:#00142D; --ink-2:rgba(0,20,45,.72); --ink-3:rgba(0,20,45,.48); --line:#E3EAF5;
+    --agent:#0061FF; --llm:#7B5CFF; --sbx:#00B386; --warn:#FF8A00; --err:#F04438;
+    --shadow:0 2px 6px rgba(0,20,45,.04), 0 8px 24px rgba(0,61,153,.06);
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 "PingFang SC","Helvetica Neue",Arial,"Microsoft YaHei",sans-serif; display:flex; flex-direction:column; }
+  .hero { padding:18px 24px 6px; }
+  .hero h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.2px; }
+  .flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; color:var(--ink-2); font-size:13px; }
+  .flow span { background:var(--card); border:1px solid var(--line); border-radius:30px; padding:2px 12px; }
+  .flow i { color:var(--ink-3); font-style:normal; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:360px minmax(320px,1fr) minmax(360px,1.25fr); gap:16px; padding:12px 24px 20px; }
+  .card { background:var(--card); border-radius:14px; box-shadow:var(--shadow); display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  .card > h2 { margin:0; padding:14px 18px; font-size:15px; font-weight:600; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+  .num { width:22px; height:22px; border-radius:50%; background:var(--brand); color:#fff; font-size:12px; display:grid; place-items:center; flex:none; }
+  .card > h2 small { margin-left:auto; font-weight:400; font-size:12px; color:var(--ink-3); }
+  .body { padding:14px 18px 18px; overflow:auto; }
+  .lbl { color:var(--ink-3); font-size:12px; margin:14px 0 6px; } .lbl:first-child { margin-top:0; }
+  .seg { display:flex; background:var(--bg); border-radius:30px; padding:3px; }
+  .seg label { flex:1; text-align:center; padding:6px 0; border-radius:30px; cursor:pointer; color:var(--ink-2); font-size:13px; transition:.15s; }
+  .seg input { display:none; }
+  .seg label:has(input:checked) { background:var(--card); color:var(--brand); font-weight:600; box-shadow:0 1px 4px rgba(0,20,45,.1); }
+  .seg small { display:block; font-size:11px; color:var(--ink-3); font-weight:400; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; border:0; border-radius:30px; padding:10px 18px; font:500 14px inherit; cursor:pointer; transition:.15s; }
+  .btn.primary { background:linear-gradient(90deg,#0061FF,#3D8BFF); color:#fff; box-shadow:0 6px 16px rgba(0,97,255,.25); }
+  .btn.primary:hover { filter:brightness(1.05); transform:translateY(-1px); }
+  .btn.ghost { background:var(--card); color:var(--brand); border:1px solid #BCD3FF; margin-top:8px; }
+  .btn.ghost:hover { background:var(--brand-soft); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+  .upload { display:flex; gap:8px; margin-top:8px; }
+  .pick { flex:1; min-width:0; display:flex; align-items:center; border:1px dashed #BCD3FF; border-radius:30px; padding:0 14px; cursor:pointer; color:var(--ink-3); font-size:13px; background:#FBFCFF; }
+  .pick:hover { border-color:var(--brand); color:var(--brand); }
+  .pick input { display:none; } .pick span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .upload .btn { width:auto; margin:0; padding:6px 14px; font-size:13px; }
+  .ds { display:grid; gap:8px; }
+  .ds button { text-align:left; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 12px; cursor:pointer; font:inherit; color:var(--ink); transition:.15s; }
+  .ds button:hover { border-color:#BCD3FF; }
+  .ds button.on { border-color:var(--brand); background:var(--brand-soft); box-shadow:inset 0 0 0 1px var(--brand); }
+  .ds b { display:block; font-size:13px; } .ds span { font-size:12px; color:var(--ink-3); }
+  .ds .empty { color:var(--ink-3); font-size:13px; padding:8px 0; }
+  textarea { width:100%; height:112px; resize:vertical; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:13px/1.6 inherit; color:var(--ink); background:#FBFCFF; outline:none; }
+  textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(0,97,255,.12); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 14px; }
+  .chips button { border:1px dashed #BCD3FF; background:none; color:var(--brand); border-radius:30px; padding:2px 10px; font-size:12px; cursor:pointer; }
+  .chips button:hover { background:var(--brand-soft); }
+  details.files { margin-top:16px; border-top:1px solid var(--line); padding-top:10px; }
+  details.files summary { cursor:pointer; color:var(--ink-2); font-size:13px; }
+  .ftable { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; }
+  .ftable td { padding:4px 0; border-bottom:1px dashed var(--line); color:var(--ink-2); }
+  .ftable td:nth-child(2), .ftable td:nth-child(3) { text-align:right; color:var(--ink-3); white-space:nowrap; padding-left:8px; }
+  .ftable .dir td { color:var(--ink); font-weight:600; border-bottom:0; padding-top:8px; }
+  #steps { flex:1; overflow:auto; padding:16px 18px; }
+  .tl { position:relative; padding-left:26px; margin-bottom:14px; }
+  .tl::before { content:""; position:absolute; left:8px; top:20px; bottom:-14px; width:2px; background:var(--line); }
+  .tl:last-child::before { display:none; }
+  .tl .dot { position:absolute; left:2px; top:4px; width:14px; height:14px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 2px currentColor; background:currentColor; }
+  .tl.agent { --c:var(--agent); } .tl.llm { --c:var(--llm); } .tl.sandbox { --c:var(--sbx); } .tl.error { --c:var(--err); } .tl.refused { --c:var(--warn); }
+  .tl { color:var(--c); }
+  .tl .h { color:var(--ink); font-size:13px; }
+  .tag { display:inline-block; font-size:11px; padding:0 8px; border-radius:30px; margin-right:6px; background:var(--c); }
+  .tl .tag b { color:#fff; font-weight:600; }
+  .tl .t { color:var(--ink-3); font-size:12px; margin-right:6px; }
+  .tl pre { margin:8px 0 0; background:#0B1A2E; color:#D6E4FF; padding:10px 12px; border-radius:10px; max-height:240px; overflow:auto; font:12px/1.5 Menlo,Consolas,monospace; white-space:pre-wrap; }
+  .tl.refused pre, .tl.error pre { background:#FFF6EC; color:#8A4B00; }
+  .tl a { color:var(--brand); font-weight:500; }
+  .placeholder { margin:auto; text-align:center; color:var(--ink-3); padding:30px; font-size:13px; }
+  .placeholder .ico { width:56px; height:56px; border-radius:16px; background:var(--brand-soft); color:var(--brand); display:grid; place-items:center; margin:0 auto 12px; font-size:26px; }
+  .running { display:flex; align-items:center; gap:8px; color:var(--ink-3); font-size:13px; padding-left:26px; }
+  .spin { width:14px; height:14px; border:2px solid #BCD3FF; border-top-color:var(--brand); border-radius:50%; animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .badge { font-size:12px; padding:1px 10px; border-radius:30px; background:var(--bg); color:var(--ink-2); }
+  .badge.running { background:var(--brand-soft); color:var(--brand); padding:1px 10px; }
+  .badge.done { background:#E6F8F2; color:var(--sbx); } .badge.error { background:#FEECEB; color:var(--err); } .badge.refused { background:#FFF3E5; color:var(--warn); }
+  .rep { flex:1; position:relative; background:#F7F9FC; }
+  .rep iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#fff; }
+  .rep .placeholder { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; }
+  .card > h2 a { margin-left:auto; font-size:12px; font-weight:500; color:var(--brand); text-decoration:none; border:1px solid #BCD3FF; border-radius:30px; padding:2px 10px; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation:none; } .btn { transition:none; } }
+</style>
+</head>
+<body>
+<section class="hero">
+  <h1>AI 数据分析 Agent · 共享文件系统 × Code Interpreter</h1>
+  <div class="flow">
+    <span>Agent（EC2）把 CSV 放进共享文件系统</span><i>→</i>
+    <span>大模型编写 Python</span><i>→</i>
+    <span>Code Interpreter 沙箱读 CSV、生成 HTML 报表写回同一文件系统</span><i>→</i>
+    <span>Agent 从自己的挂载点读出报表</span>
+  </div>
+</section>
+<main>
+  <div class="card">
+    <h2><span class="num">1</span>准备数据</h2>
+    <div class="body">
+      <div class="lbl">共享文件系统（EC2 与沙箱挂载路径相同）</div>
+      <div class="seg">
+        <label><input type="radio" name="fs" value="efs" checked>Amazon EFS<small>/mnt/efs</small></label>
+        <label><input type="radio" name="fs" value="s3files">Amazon S3 Files<small>/mnt/s3files</small></label>
+      </div>
+      <button class="btn ghost" id="samples">＋ 写入 3 份电商示例数据</button>
+      <div class="upload"><label class="pick"><input type="file" id="file" accept=".csv,text/csv"><span id="fname">选择本地 CSV 文件…</span></label><button class="btn ghost" id="upload">上传</button></div>
+
+      <div class="lbl">选择数据集</div>
+      <div class="ds" id="dslist"><div class="empty">加载中…</div></div>
+      <select id="csv" hidden></select>
+
+      <div class="lbl">分析需求（可修改）</div>
+      <textarea id="prompt" placeholder="例如：按月分析 GMV 趋势，找出退款率最高的品类"></textarea>
+      <div class="chips" id="presets"></div>
+      <button class="btn primary" id="run">▶ 运行 Agent</button>
+
+      <details class="files"><summary>查看文件系统里的文件</summary><table class="ftable" id="files"></table></details>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span class="num">2</span>执行过程 <small><span class="badge" id="status">待运行</span></small></h2>
+    <div id="steps"><div class="placeholder"><div class="ico">⚙</div>选择数据集后点击「运行 Agent」<br>每个任务都会启动一个全新的沙箱会话，结束后自动回收</div></div>
+  </div>
+  <div class="card">
+    <h2><span class="num">3</span>分析报表 <span id="rlink"></span></h2>
+    <div class="rep"><div class="placeholder" id="rph"><div class="ico">📊</div>报表生成后在这里显示<br>文件同时保存在共享文件系统的 reports/ 目录</div>
+      <iframe id="report" sandbox="allow-scripts allow-popups" title="report" hidden></iframe></div>
+  </div>
+</main>
+<script>
+let META = {samples:{}}; const $ = id => document.getElementById(id);
+const fs = () => document.querySelector('input[name=fs]:checked').value;
+const api = async (url, opt) => { const r = await fetch(url, opt); if (r.status === 401) top.location.href = '/login'; const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kb = n => n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB';
+
+async function refresh(select) {
+  const f = await api('/api/agent/files?fs=' + fs());
+  const rows = (k) => `<tr class="dir"><td colspan=3>${k}/</td></tr>` + (f[k].length ? f[k].map(x => `<tr><td>${esc(x.name)}</td><td>${kb(x.size)}</td><td>${x.mtime}</td></tr>`).join('') : '<tr><td colspan=3>（空）</td></tr>');
+  $('files').innerHTML = rows('data') + rows('reports');
+  const csvs = f.data.filter(x => x.name.endsWith('.csv'));
+  const cur = select || $('csv').value;
+  $('csv').innerHTML = csvs.map(x => `<option>${esc(x.name)}</option>`).join('');
+  if (cur && csvs.some(x => x.name === cur)) $('csv').value = cur;
+  $('dslist').innerHTML = csvs.length ? csvs.map(x => {
+    const s = META.samples[x.name];
+    return `<button type="button" data-n="${esc(x.name)}" class="${x.name === $('csv').value ? 'on' : ''}"><b>${esc(s ? s.title : x.name)}</b><span>${esc(x.name)} · ${kb(x.size)}</span></button>`;
+  }).join('') : '<div class="empty">还没有数据，先写入示例数据或上传 CSV</div>';
+  $('dslist').querySelectorAll('button').forEach(b => b.onclick = () => { $('csv').value = b.dataset.n; delete $('prompt').dataset.touched; refresh(); });
+  setPrompt();
+}
+function setPrompt() {
+  const s = META.samples[$('csv').value];
+  if (s && !$('prompt').dataset.touched) $('prompt').value = s.prompt;
+}
+$('file').onchange = () => $('fname').textContent = $('file').files[0]?.name || '选择本地 CSV 文件…';
+$('prompt').oninput = () => $('prompt').dataset.touched = '1';
+document.querySelectorAll('input[name=fs]').forEach(r => r.onchange = () => refresh());
+$('samples').onclick = async () => { $('samples').disabled = true; try { await api('/api/agent/samples', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({fs:fs()})}); delete $('prompt').dataset.touched; await refresh('ecom-orders.csv'); } catch (e) { alert(e.message); } $('samples').disabled = false; };
+$('upload').onclick = async () => {
+  const f = $('file').files[0]; if (!f) return alert('先选择文件');
+  const fd = new FormData(); fd.append('fs', fs()); fd.append('file', f);
+  try { const r = await api('/api/agent/upload', {method:'POST', body:fd}); delete $('prompt').dataset.touched; $('prompt').value = '对这份数据做全面分析：关键指标、趋势、分布和异常，给出结论和建议。'; $('prompt').dataset.touched = '1'; await refresh(r.name); } catch (e) { alert(e.message); }
+};
+const PRESETS = ['加一张同比/环比对比图', '报表用英文', '只输出最重要的 3 个洞察', '增加按周的明细表'];
+$('presets').innerHTML = PRESETS.map(p => `<button type="button">＋ ${p}</button>`).join('');
+$('presets').querySelectorAll('button').forEach((b, i) => b.onclick = () => { $('prompt').value += (/[。；\s]$/.test($('prompt').value) ? '' : '；') + PRESETS[i]; $('prompt').dataset.touched = '1'; });
+
+const LABEL = {agent:'Agent · EC2', llm:'大模型', sandbox:'沙箱', error:'错误', refused:'已拒绝'};
+const STATUS = {running:'运行中', done:'已完成', error:'失败', refused:'已拒绝（与 demo 无关）'};
+async function poll(id) {
+  const j = await api('/api/agent/job/' + id);
+  $('steps').innerHTML = j.steps.map(s => `<div class="tl ${s.kind}"><span class="dot"></span><div class="h"><span class="tag"><b>${LABEL[s.kind] || s.kind}</b></span><span class="t">${esc(s.t)}</span>${esc(s.title)}${s.link ? ` · <a href="${s.link}" target="_blank">打开报表 ↗</a>` : ''}</div>${s.body ? `<pre>${esc(s.body)}</pre>` : ''}</div>`).join('')
+    + (j.status === 'running' ? `<div class="running"><span class="spin"></span>${esc(j.phase || '执行中…')}</div>` : '');
+  $('steps').scrollTop = $('steps').scrollHeight;
+  $('status').textContent = STATUS[j.status]; $('status').className = 'badge ' + j.status;
+  if (j.status === 'running') return setTimeout(() => poll(id), 1500);
+  $('run').disabled = false; refresh();
+  if (j.report) { $('report').src = j.report; $('report').hidden = false; $('rph').hidden = true; $('rlink').innerHTML = `<a href="${j.report}" target="_blank">新窗口打开 ↗</a>`; }
+}
+$('run').onclick = async () => {
+  if (!$('csv').value) return alert('先选择数据集');
+  $('run').disabled = true; $('report').hidden = true; $('report').removeAttribute('src'); $('rph').hidden = false; $('rlink').textContent = '';
+  $('status').textContent = '运行中'; $('status').className = 'badge running';
+  $('steps').innerHTML = '<div class="running"><span class="spin"></span>正在启动…</div>';
+  try { const r = await api('/api/agent/run', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({fs:fs(), csv:$('csv').value, prompt:$('prompt').value})}); poll(r.id); }
+  catch (e) { alert(e.message); $('run').disabled = false; $('status').textContent = '待运行'; $('status').className = 'badge'; }
+};
+api('/api/agent/meta').then(m => { META = m; refresh(); });
+</script>
+</body>
+</html>

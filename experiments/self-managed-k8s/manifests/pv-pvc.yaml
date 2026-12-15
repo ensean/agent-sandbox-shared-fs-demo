@@ -1,0 +1,50 @@
+# 静态 PV/PVC：同一个 efs.csi.aws.com 驱动挂 EFS 和 S3 Files（均经 Access Point）
+# 占位符：${EFS_FS_ID} ${EFS_AP_ID} ${S3F_FS_ID} ${S3F_AP_ID} ${S3F_NFSVERS_OPT}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: efs-pv
+spec:
+  capacity: {storage: 5Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions: [tls]
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: ${EFS_FS_ID}::${EFS_AP_ID}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: s3files-pv
+spec:
+  capacity: {storage: 5Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  # S3 Files 默认 NFS 4.2；需要 vim 等依赖 xattr 的工具时加 nfsvers=4.1
+  mountOptions: [${S3F_NFSVERS_OPT}]
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: s3files:${S3F_FS_ID}::${S3F_AP_ID}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: efs-claim}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: efs-pv
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: s3files-claim}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: s3files-pv
+  resources: {requests: {storage: 5Gi}}
